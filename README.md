@@ -25,6 +25,9 @@ If network metrics are unavailable on a system, the rest of the monitor keeps ru
 | `diskPath` | string | `""` | Drive or mount point to monitor (`C:\`, `/`, `/home`, etc.). Empty = automatic. |
 | `refreshSeconds` | integer (2–30) | `3` | Refresh cadence in seconds for CPU, RAM, and network. Disk refreshes every 30 s. |
 | `showNetwork` | boolean | `true` | Toggle the network speed status bar item. |
+| `language` | string | `"auto"` | Display language (`auto`, `en`, `zh-CN`, `es`, `ja`, `ko`, `pt-BR`, `de`, `fr`, `ru`). |
+
+Supported languages: `en`, `zh-CN`, `es`, `ja`, `ko`, `pt-BR`, `de`, `fr`, `ru`.
 
 ## Install
 
@@ -41,7 +44,7 @@ orca plugin dev watch .
 
 ## Capabilities
 
-- `settings:own` — reads the plugin's own settings (`diskPath`, `refreshSeconds`, `showNetwork`).
+- `settings:own` — reads the plugin's own settings (`diskPath`, `refreshSeconds`, `showNetwork`, `language`).
 
 ## Resumen en español
 

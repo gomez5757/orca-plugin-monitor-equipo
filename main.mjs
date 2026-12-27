@@ -1,11 +1,13 @@
 import { execFile } from 'node:child_process'
 import { readFile, statfs } from 'node:fs/promises'
 import os from 'node:os'
+import { resolveLocale, t } from './i18n.mjs'
 
 const DEFAULTS = Object.freeze({
   diskPath: '',
   refreshSeconds: 3,
-  showNetwork: true
+  showNetwork: true,
+  language: 'auto'
 })
 
 const DISK_INTERVAL_MS = 30000
@@ -55,7 +57,8 @@ function normalizeConfig(raw) {
     ? Math.min(30, Math.max(2, Math.round(rawRefresh)))
     : DEFAULTS.refreshSeconds
   const showNetwork = typeof raw?.showNetwork === 'boolean' ? raw.showNetwork : DEFAULTS.showNetwork
-  return { diskPath, refreshSeconds, showNetwork }
+  const language = typeof raw?.language === 'string' && raw.language.trim() ? raw.language.trim() : DEFAULTS.language
+  return { diskPath, refreshSeconds, showNetwork, language }
 }
 
 function execText(command, args) {
@@ -182,25 +185,71 @@ export default async function activate(orca) {
     })
   }
 
+  let config = await readConfig()
+  if (!isAlive()) return
+  let locale = resolveLocale(config.language)
+
+  let previousCpu = cpuTimes()
+  let previousNet = null
+  let lastCpu = null
+  let lastRam = null
+  let lastDisk = null
+  let lastNet = null
+  let netInFlight = false
+  let netUnsupportedLogged = false
+
+  async function renderCpu() {
+    if (!isAlive() || !lastCpu) return
+    const key = lastCpu.cores === 1 ? 'cpuTooltipOne' : 'cpuTooltip'
+    await putMetric('cpu', lastCpu.percent, t(locale, key, { percent: lastCpu.percent, cores: lastCpu.cores }))
+  }
+
+  async function renderRam() {
+    if (!isAlive() || !lastRam) return
+    await putMetric(
+      'ram',
+      lastRam.percent,
+      t(locale, 'ramTooltip', { used: gb(lastRam.used), total: gb(lastRam.total) })
+    )
+  }
+
+  async function renderDisk() {
+    if (!isAlive() || !lastDisk) return
+    await putMetric(
+      'disco',
+      lastDisk.percent,
+      t(locale, 'diskTooltip', {
+        disk: lastDisk.disk,
+        used: gb(lastDisk.used),
+        total: gb(lastDisk.total),
+        free: gb(lastDisk.free)
+      })
+    )
+  }
+
+  async function renderNet() {
+    if (!isAlive() || !config.showNetwork) return
+    const text = lastNet ? `↓${rate(lastNet.down)} ↑${rate(lastNet.up)}` : t(locale, 'netLabel')
+    const tooltip = lastNet
+      ? t(locale, 'netTooltip', { down: rate(lastNet.down), up: rate(lastNet.up) })
+      : t(locale, 'netTooltipInitial')
+    const next = `${text}|${tooltip}`
+    if (shown.red === next) return
+    shown.red = next
+    await orca.host.call('statusBar.update', { id: 'red', text, tooltip, visible: true }).catch(() => {})
+  }
+
   async function setNetworkVisible(visible) {
     if (!isAlive()) return
     if (!visible) {
       if (shown.red === '__hidden__') return
       shown.red = '__hidden__'
       await orca.host.call('statusBar.update', { id: 'red', visible: false }).catch(() => {})
-    } else if (shown.red === '__hidden__') {
-      delete shown.red
-      await orca.host.call('statusBar.update', { id: 'red', text: 'Net', visible: true }).catch(() => {})
+    } else {
+      if (shown.red === '__hidden__') delete shown.red
+      await renderNet()
     }
   }
-
-  let config = await readConfig()
-  if (!isAlive()) return
-
-  let previousCpu = cpuTimes()
-  let previousNet = null
-  let netInFlight = false
-  let netUnsupportedLogged = false
 
   async function updateCpuAndRam() {
     if (!isAlive()) return
@@ -210,13 +259,15 @@ export default async function activate(orca) {
       const cpu = total > 0 ? Math.round(100 * (1 - (now.idle - previousCpu.idle) / total)) : 0
       previousCpu = now
       const cores = os.cpus().length
-      await putMetric('cpu', cpu, `CPU usage: ${cpu}% across ${cores} core${cores === 1 ? '' : 's'}`)
+      lastCpu = { percent: cpu, cores }
+      await renderCpu()
 
       const totalMem = os.totalmem()
       if (totalMem > 0) {
         const used = totalMem - os.freemem()
         const ram = Math.round((100 * used) / totalMem)
-        await putMetric('ram', ram, `RAM usage: ${gb(used)} of ${gb(totalMem)}`)
+        lastRam = { percent: ram, used, total: totalMem }
+        await renderRam()
       }
       loggedErrors.delete('cpu-ram')
     } catch (error) {
@@ -246,13 +297,8 @@ export default async function activate(orca) {
           // A counter that decreased (adapter reset or wrap) counts as zero traffic.
           const down = Math.max(net.rx - previousNet.rx, 0) / seconds
           const up = Math.max(net.tx - previousNet.tx, 0) / seconds
-          const text = `↓${rate(down)} ↑${rate(up)}`
-          const tooltip = `Network: ${rate(down)}B/s down, ${rate(up)}B/s up`
-          const next = `${text}|${tooltip}`
-          if (shown.red !== next) {
-            shown.red = next
-            await orca.host.call('statusBar.update', { id: 'red', text, tooltip, visible: true })
-          }
+          lastNet = { down, up }
+          await renderNet()
         }
       }
       previousNet = net
@@ -273,7 +319,8 @@ export default async function activate(orca) {
       const used = size - fs.bfree * fs.bsize
       const free = fs.bavail * fs.bsize
       const percent = Math.round((100 * used) / size)
-      await putMetric('disco', percent, `Disk ${target}: ${gb(used)} used of ${gb(size)}, ${gb(free)} free`)
+      lastDisk = { percent, disk: target, used, total: size, free }
+      await renderDisk()
       loggedErrors.delete('disk')
     } catch (error) {
       logOnce('disk', `disk (${target}): ${error?.code ?? error?.message ?? error}`)
@@ -306,15 +353,26 @@ export default async function activate(orca) {
       if (!isAlive()) return
       const next = await readConfig()
       if (!isAlive()) return
+      const nextLocale = resolveLocale(next.language)
+      const languageChanged = nextLocale !== locale
       const diskChanged = resolveDiskPath(next.diskPath) !== resolveDiskPath(config.diskPath)
       const networkToggled = next.showNetwork !== config.showNetwork
       const intervalChanged = next.refreshSeconds !== config.refreshSeconds
       config = next
+      locale = nextLocale
 
       if (networkToggled) {
         previousNet = null
+        lastNet = null
         await setNetworkVisible(config.showNetwork)
         if (config.showNetwork) void updateNetwork()
+      } else if (languageChanged && config.showNetwork) {
+        void renderNet()
+      }
+      if (languageChanged) {
+        void renderCpu()
+        void renderRam()
+        if (!diskChanged) void renderDisk()
       }
       if (diskChanged) {
         loggedErrors.delete('disk')

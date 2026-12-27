@@ -4,6 +4,10 @@ Shows live **CPU**, **RAM**, **disk usage**, and **network throughput** in Orca'
 
 Items turn warning color at **70%** usage and danger (red) at **90%**.
 
+## Preview
+
+![Host Monitor for Orca preview](assets/preview.png)
+
 ## Platform support
 
 | Metric | Windows | macOS | Linux |

@@ -1,5 +1,7 @@
 # Host Monitor for Orca
 
+[English](README.md) · [简体中文](README.zh-CN.md)
+
 Shows live **CPU**, **RAM**, **disk usage**, and **network throughput** in Orca's bottom status bar on **Windows**, **macOS**, and **Linux**.
 
 Items turn warning color at **70%** usage and danger (red) at **90%**.

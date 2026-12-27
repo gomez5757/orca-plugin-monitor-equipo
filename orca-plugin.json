@@ -1,0 +1,79 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "execution": "trusted-worker",
+  "id": "monitor-equipo",
+  "publisher": "gomez5757",
+  "name": "Host Monitor",
+  "version": "1.0.0",
+  "description": "Shows live CPU, RAM, disk usage, and network throughput in Orca's status bar on Windows, macOS, and Linux.",
+  "license": "MIT",
+  "repository": "https://github.com/gomez5757/orca-plugin-monitor-equipo",
+  "engines": {
+    "orca": ">=1.4.300"
+  },
+  "pluginApi": 1,
+  "main": "main.mjs",
+  "contributes": {
+    "statusBarItems": [
+      {
+        "id": "cpu",
+        "text": "CPU",
+        "icon": "activity",
+        "tooltip": "Processor usage",
+        "alignment": "left"
+      },
+      {
+        "id": "ram",
+        "text": "RAM",
+        "icon": "layers",
+        "tooltip": "Memory in use",
+        "alignment": "left"
+      },
+      {
+        "id": "disco",
+        "text": "Disk",
+        "icon": "database",
+        "tooltip": "Disk space in use",
+        "alignment": "left"
+      },
+      {
+        "id": "red",
+        "text": "Net",
+        "icon": "globe",
+        "tooltip": "Network: download and upload",
+        "alignment": "left"
+      }
+    ],
+    "settings": [
+      {
+        "key": "diskPath",
+        "title": "Disk path",
+        "description": "Drive or mount point to monitor (for example C:\\, /, or /home). Leave empty for automatic detection (system drive on Windows, / on macOS and Linux).",
+        "type": "string",
+        "default": ""
+      },
+      {
+        "key": "refreshSeconds",
+        "title": "Refresh interval (seconds)",
+        "description": "Update interval for CPU, RAM, and network throughput. Disk usage refreshes every 30 seconds.",
+        "type": "integer",
+        "default": 3,
+        "minimum": 2,
+        "maximum": 30
+      },
+      {
+        "key": "showNetwork",
+        "title": "Show network speed",
+        "description": "Display live download and upload throughput in the status bar.",
+        "type": "boolean",
+        "default": true
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "settings:own"
+    }
+  ]
+}

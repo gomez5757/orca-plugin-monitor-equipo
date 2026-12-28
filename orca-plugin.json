@@ -5,7 +5,7 @@
   "id": "monitor-equipo",
   "publisher": "gomez5757",
   "name": "Host Monitor",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Shows live CPU, RAM, disk usage, and network throughput in Orca's status bar on Windows, macOS, and Linux.",
   "license": "MIT",
   "repository": "https://github.com/gomez5757/orca-plugin-monitor-equipo",

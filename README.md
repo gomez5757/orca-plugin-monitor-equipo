@@ -16,7 +16,9 @@ Items turn warning color at **70%** usage and danger (red) at **90%**.
 | :--- | :--- | :--- | :--- |
 | CPU & RAM | Node.js `os` | Node.js `os` | Node.js `os` |
 | Disk | `fs.statfs` (`%SystemDrive%\`, default `C:\`) | `fs.statfs` (`/`) | `fs.statfs` (`/`) |
-| Network | `netstat -e` | `netstat -ibn` (non-loopback `<Link#>` rows) | `/proc/net/dev` (excluding `lo`) |
+| Network | `typeperf / netstat -e` | `netstat -ibn` (non-loopback `<Link#>` rows) | `/proc/net/dev` (excluding `lo`) |
+
+Windows uses a bounded typeperf stream for network rates and committed memory (VM) on Spanish and English Windows. When those counters are unavailable, the panel uses netstat for network rates and displays physical RAM alone.
 
 If network metrics are unavailable on a system, the rest of the monitor keeps running without spamming logs.
 

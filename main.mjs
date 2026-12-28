@@ -1,3 +1,5 @@
+import { windowsSamples } from './windows.mjs'
+let samples
 import { execFile } from 'node:child_process'
 import { readFile, statfs } from 'node:fs/promises'
 import os from 'node:os'
@@ -173,16 +175,19 @@ export default async function activate(orca) {
 
   async function putMetric(id, percent, tooltip) {
     if (!isAlive()) return
-    const next = `${percent}|${tooltip}`
+    const commit = id === 'ram' ? samples?.read()?.percent : null
+    if (commit != null) tooltip += '\n' + t(locale, 'commitTooltip', { percent: commit })
+    const next = percent + '|' + tooltip
     if (shown[id] === next) return
-    shown[id] = next
+    const text = id === 'ram' && commit != null ? percent + '% · VM ' + commit + '%' : percent + '%'
     await orca.host.call('statusBar.update', {
       id,
-      text: `${percent}%`,
-      tone: tone(percent),
+      text,
+      tone: tone(Math.max(percent, commit ?? 0)),
       tooltip,
       visible: true
     })
+    shown[id] = next
   }
 
   let config = await readConfig()
@@ -235,16 +240,14 @@ export default async function activate(orca) {
       : t(locale, 'netTooltipInitial')
     const next = `${text}|${tooltip}`
     if (shown.red === next) return
-    shown.red = next
-    await orca.host.call('statusBar.update', { id: 'red', text, tooltip, visible: true }).catch(() => {})
+    await orca.host.call('statusBar.update', { id: 'red', text, tooltip, visible: true }).then(() => { shown.red = next }).catch(() => {})
   }
 
   async function setNetworkVisible(visible) {
     if (!isAlive()) return
     if (!visible) {
       if (shown.red === '__hidden__') return
-      shown.red = '__hidden__'
-      await orca.host.call('statusBar.update', { id: 'red', visible: false }).catch(() => {})
+      await orca.host.call('statusBar.update', { id: 'red', visible: false }).then(() => { shown.red = '__hidden__' }).catch(() => {})
     } else {
       if (shown.red === '__hidden__') delete shown.red
       await renderNet()
@@ -279,6 +282,13 @@ export default async function activate(orca) {
     if (!isAlive() || !config.showNetwork || netInFlight) return
     netInFlight = true
     try {
+      const rates = samples?.read()?.network
+      if (rates) {
+        previousNet = null
+        lastNet = rates
+        await renderNet()
+        return
+      }
       const net = await netTotals()
       if (!isAlive() || !config.showNetwork) return
       if (!net) {
@@ -334,6 +344,8 @@ export default async function activate(orca) {
 
   function startTimers() {
     clearTimers()
+    samples?.stop()
+    samples = windowsSamples(config.refreshSeconds, config.showNetwork)
     const intervalMs = config.refreshSeconds * 1000
     timers.push(setInterval(updateCpuAndRam, intervalMs))
     if (config.showNetwork) {
@@ -387,6 +399,8 @@ export default async function activate(orca) {
 }
 
 export function deactivate() {
+  samples?.stop()
+  samples = null
   runId += 1
   for (const t of timers) clearInterval(t)
   timers = []

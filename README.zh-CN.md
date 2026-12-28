@@ -16,7 +16,9 @@
 | :--- | :--- | :--- | :--- |
 | CPU 与内存 | Node.js `os` | Node.js `os` | Node.js `os` |
 | 磁盘 | `fs.statfs`（`%SystemDrive%\`，默认 `C:\`） | `fs.statfs`（`/`） | `fs.statfs`（`/`） |
-| 网络 | `netstat -e` | `netstat -ibn`（非回环 `<Link#>` 行） | `/proc/net/dev`（排除 `lo`） |
+| 网络 | `typeperf / netstat -e` | `netstat -ibn`（非回环 `<Link#>` 行） | `/proc/net/dev`（排除 `lo`） |
+
+在西班牙语和英语 Windows 上，插件通过 typeperf 定期读取网络速率和已提交内存（VM）。计数器不可用时，网络速率回退至 netstat，内存只显示物理 RAM。
 
 若某个系统上无法读取网络指标，其余监控项仍会正常运行，不会刷屏报错。
 
